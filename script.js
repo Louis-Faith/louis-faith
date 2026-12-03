@@ -82,9 +82,43 @@ document.getElementById("openInvitation").addEventListener("click", async () => 
 // Background music starts only after an explicit visitor action (browser policy).
 const weddingMusic = document.getElementById("weddingMusic");
 const musicToggle = document.getElementById("musicToggle");
+const weddingPlaylist = [
+  "audio/original-wedding-instrumental.wav",
+  "audio/Eli-J-The-Promise.mp3"
+];
+let weddingTrackIndex = 0;
+
+// Play the two wedding songs in order, then stop (no endless looping).
+weddingMusic.addEventListener("ended", async () => {
+  if (weddingTrackIndex === 0) {
+    weddingTrackIndex = 1;
+    weddingMusic.src = weddingPlaylist[weddingTrackIndex];
+    weddingMusic.load();
+    try {
+      await weddingMusic.play();
+    } catch (err) {
+      musicToggle.classList.remove("is-playing");
+      musicToggle.querySelector(".music-label").textContent = "PLAY MUSIC";
+      musicToggle.setAttribute("aria-label", "Play background music");
+    }
+  } else {
+    weddingTrackIndex = 0;
+    weddingMusic.src = weddingPlaylist[0];
+    weddingMusic.load();
+    musicToggle.classList.remove("is-playing");
+    musicToggle.querySelector(".music-label").textContent = "PLAY MUSIC";
+    musicToggle.setAttribute("aria-label", "Play background music");
+  }
+});
+
 musicToggle.addEventListener("click", async () => {
   if (weddingMusic.paused) {
     try {
+      if (weddingMusic.ended) {
+        weddingTrackIndex = 0;
+        weddingMusic.src = weddingPlaylist[0];
+        weddingMusic.load();
+      }
       await weddingMusic.play();
       musicToggle.classList.add("is-playing");
       musicToggle.querySelector(".music-label").textContent = "PAUSE MUSIC";
@@ -99,6 +133,88 @@ musicToggle.addEventListener("click", async () => {
     musicToggle.setAttribute("aria-label", "Play background music");
   }
 });
+
+
+// RSVP submission and private organiser dashboard access.
+const rsvpForm = document.getElementById("rsvpForm");
+if (rsvpForm) {
+  const attendanceSelect = document.getElementById("rsvpAttendance");
+  const eventWrap = document.getElementById("rsvpEventWrap");
+  const guestsWrap = document.getElementById("rsvpGuestsWrap");
+  const rsvpStatus = document.getElementById("rsvpStatus");
+
+  attendanceSelect.addEventListener("change", () => {
+    const attending = attendanceSelect.value === "yes";
+    eventWrap.hidden = !attending;
+    guestsWrap.hidden = !attending;
+  });
+
+  rsvpForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!rsvpForm.reportValidity()) return;
+
+    const client = getSupabaseClient();
+    if (!client) {
+      rsvpStatus.textContent = "Online RSVP is temporarily unavailable. Please contact the couple on WhatsApp so your response can be recorded.";
+      rsvpStatus.dataset.state = "error";
+      return;
+    }
+
+    const button = rsvpForm.querySelector('button[type="submit"]');
+    const attending = attendanceSelect.value === "yes";
+    const payload = {
+      p_name: document.getElementById("rsvpName").value.trim(),
+      p_email: document.getElementById("rsvpEmail").value.trim(),
+      p_phone: document.getElementById("rsvpPhone").value.trim(),
+      p_attendance: attendanceSelect.value,
+      p_event_choice: attending ? document.getElementById("rsvpEvent").value : null,
+      p_guest_count: attending ? Number(document.getElementById("rsvpGuests").value) : 0
+    };
+
+    button.disabled = true;
+    button.textContent = "SENDING RSVP…";
+    rsvpStatus.textContent = "Submitting your response securely…";
+    rsvpStatus.dataset.state = "info";
+
+    try {
+      // This function returns only the new RSVP ID, without exposing other guests' records.
+      const { data: rsvpId, error } = await client.rpc("submit_wedding_rsvp", payload);
+      if (error) throw error;
+      if (!rsvpId) throw new Error("The database did not confirm the submission.");
+
+      let emailSent = true;
+      try {
+        const { error: mailError } = await client.functions.invoke("send-rsvp-email", {
+          body: { rsvp_id: rsvpId }
+        });
+        if (mailError) {
+          emailSent = false;
+          console.warn("RSVP saved, but email notification could not be sent:", mailError);
+        }
+      } catch (mailError) {
+        emailSent = false;
+        console.warn("RSVP saved, but email notification could not be sent:", mailError);
+      }
+
+      rsvpForm.reset();
+      eventWrap.hidden = false;
+      guestsWrap.hidden = false;
+      rsvpStatus.textContent = emailSent
+        ? "SUCCESS! Your RSVP has been received and saved. A confirmation email will arrive shortly."
+        : "SUCCESS! Your RSVP has been received and saved. Email confirmation is temporarily unavailable, but the couple can see your response.";
+      rsvpStatus.dataset.state = "success";
+      launchCelebration();
+    } catch (error) {
+      console.error("RSVP submission failed:", error);
+      const detail = error && error.message ? error.message : "Please try again.";
+      rsvpStatus.textContent = "We couldn't confirm your RSVP. " + detail + " If this continues, please contact the couple on WhatsApp.";
+      rsvpStatus.dataset.state = "error";
+    } finally {
+      button.disabled = false;
+      button.textContent = "SEND MY RSVP ✦";
+    }
+  });
+}
 
 // Shared wedding guestbook powered by the same Supabase project as the photo gallery.
 const guestbookForm = document.getElementById("guestbookForm");
@@ -131,24 +247,84 @@ function renderGuestMessages(entries) {
   });
 }
 
+let guestbookLoadInProgress = false;
+let guestbookHasLoaded = false;
+let guestbookRetryTimer = null;
+const GUESTBOOK_CACHE_KEY = "louis-faith-guestbook-wishes-v1";
+
+// Show the last successfully loaded wishes immediately on refresh.
+// The live Supabase request then updates the wall quietly in the background.
+try {
+  const cachedWishes = JSON.parse(localStorage.getItem(GUESTBOOK_CACHE_KEY) || "null");
+  if (Array.isArray(cachedWishes)) {
+    renderGuestMessages(cachedWishes);
+    guestbookHasLoaded = true;
+  }
+} catch (error) {
+  console.warn("Could not read cached wedding wishes:", error);
+}
+
 async function loadSharedGuestMessages() {
+  // Avoid overlapping requests when the automatic refresh fires during a slow response.
+  if (guestbookLoadInProgress) return;
+
   const client = getSupabaseClient();
   if (!client) {
-    renderGuestMessages([]);
-    setGuestbookStatus("Connect the Supabase project in supabase-config.js to enable shared wishes.", "warning");
+    if (!guestbookHasLoaded) {
+      renderGuestMessages([]);
+      setGuestbookStatus("The shared guestbook is not configured yet. Please contact the website administrator.", "warning");
+    }
     return;
   }
-  const { data, error } = await client
-    .from("guest_wishes")
-    .select("id, name, message, created_at")
-    .order("created_at", { ascending: false })
-    .limit(100);
-  if (error) {
-    setGuestbookStatus(`Wishes could not load: ${error.message}. Check that supabase-setup.sql has been run.`, "error");
-    return;
+
+  guestbookLoadInProgress = true;
+  // Do not interrupt the guest experience with a connection message.
+  // Cached wishes remain visible while this background refresh runs.
+  if (!guestbookHasLoaded) guestMessages.setAttribute("aria-busy", "true");
+
+  try {
+    const { data, error } = await client
+      .from("guest_wishes")
+      .select("id, name, message, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    if (error) throw error;
+
+    renderGuestMessages(data || []);
+    guestbookHasLoaded = true;
+    guestMessages.removeAttribute("aria-busy");
+    try {
+      localStorage.setItem(GUESTBOOK_CACHE_KEY, JSON.stringify(data || []));
+    } catch (cacheError) {
+      console.warn("Could not cache wedding wishes:", cacheError);
+    }
+    // Keep the status line quiet during routine page loads and refreshes.
+    if (!guestbookStatus.textContent.startsWith("Sending") &&
+        !guestbookStatus.textContent.startsWith("Your wish")) {
+      setGuestbookStatus("");
+    }
+    if (guestbookRetryTimer) {
+      clearTimeout(guestbookRetryTimer);
+      guestbookRetryTimer = null;
+    }
+  } catch (error) {
+    console.error("Could not load shared wedding wishes:", error);
+    guestMessages.removeAttribute("aria-busy");
+    if (!guestbookHasLoaded) {
+      setGuestbookStatus("Wishes are temporarily unavailable. Please check your connection and try again.", "warning");
+    }
+
+    // Keep the first-visit experience in a loading state instead of falsely showing an empty guestbook.
+    if (!guestbookHasLoaded && !guestbookRetryTimer) {
+      guestbookRetryTimer = window.setTimeout(() => {
+        guestbookRetryTimer = null;
+        loadSharedGuestMessages();
+      }, 5000);
+    }
+  } finally {
+    guestbookLoadInProgress = false;
   }
-  renderGuestMessages(data || []);
-  setGuestbookStatus(`${(data || []).length} shared ${data?.length === 1 ? "wish" : "wishes"} from wedding guests.`, "success");
 }
 
 guestbookForm.addEventListener("submit", async event => {

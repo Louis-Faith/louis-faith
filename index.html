@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#09231f">
+  <meta name="theme-color" content="#173B56">
   <meta name="description" content="Wedding celebration of Louis Nyirongo and Faith Mugawa — 28 December 2026.">
   <title>Louis &amp; Faith | Wedding Celebration</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,16 +25,26 @@
     </div>
   </div>
   <button class="music-toggle" id="musicToggle" aria-label="Play background music" title="Play background music"><span class="music-note">♫</span><span class="music-label">PLAY MUSIC</span></button>
-  <audio id="weddingMusic" loop preload="none">
+  <audio id="weddingMusic" preload="none">
     <source src="audio/original-wedding-instrumental.mp3" type="audio/wav">
   </audio>
   <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
   <div class="top-line"></div>
-  <header class="hero">
-    <nav class="nav">
-      <a class="brand" href="#">L <span>&amp;</span> F</a>
+  <header class="hero" id="home">
+    <nav class="nav" aria-label="Main navigation">
+      <a class="brand" href="#home" aria-label="Louis and Faith home">L <span>&amp;</span> F</a>
       <span class="nav-note">A CELEBRATION OF LOVE</span>
-      <a class="nav-programme" href="#programme">THE DAY'S PROGRAMME</a>
+      <button class="nav-menu-toggle" id="navMenuToggle" type="button" aria-expanded="false" aria-controls="mainNavLinks" aria-label="Open navigation menu"><span></span><span></span><span></span></button>
+      <div class="nav-links" id="mainNavLinks">
+        <a href="#home">HOME</a>
+        <a href="#programme">PROGRAMME</a>
+        <a href="#rsvp">RSVP</a>
+        <a href="#rsvp-contacts">RSVP CONTACTS</a>
+        <a href="#guestbook">GUEST WISHES</a>
+        <a href="#guest-photos">GUEST PHOTOS</a>
+        <a class="nav-admin-link" href="admin.html">RSVP ADMIN <span aria-hidden="true">↗</span></a>
+        <a class="nav-admin-link" href="admin.html#photos">PHOTO ADMIN <span aria-hidden="true">↗</span></a>
+      </div>
     </nav>
     <div class="hero-content">
       <p class="eyebrow">TOGETHER WITH THEIR FAMILIES</p>
@@ -150,6 +160,57 @@
       </div>
     </section>
 
+    <section class="rsvp-section section" id="rsvp">
+      <div class="section-heading">
+        <p class="eyebrow">KINDLY RESPOND</p>
+        <h2>Will you celebrate with us?</h2>
+        <p class="programme-intro">Please let Louis and Faith know if you will be joining their special day.</p>
+      </div>
+      <form class="rsvp-form" id="rsvpForm">
+        <div class="rsvp-fields">
+          <div><label for="rsvpName">Your full name</label><input id="rsvpName" name="name" maxlength="100" autocomplete="name" required placeholder="Your name"></div>
+          <div><label for="rsvpEmail">Email address</label><input id="rsvpEmail" name="email" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com"></div>
+          <div><label for="rsvpPhone">Phone number (optional)</label><input id="rsvpPhone" name="phone" type="tel" maxlength="30" autocomplete="tel" placeholder="Your phone number"></div>
+          <div><label for="rsvpAttendance">Will you attend?</label><select id="rsvpAttendance" name="attendance" required><option value="" selected disabled>Choose your response</option><option value="yes">Joyfully accepts</option><option value="no">Regretfully declines</option></select></div>
+          <div id="rsvpEventWrap"><label for="rsvpEvent">Which part will you attend?</label><select id="rsvpEvent" name="event_choice"><option value="both">Ceremony and reception</option><option value="ceremony">Ceremony only</option><option value="reception">Reception only</option></select></div>
+          <div id="rsvpGuestsWrap"><label for="rsvpGuests">Total number attending (including you)</label><select id="rsvpGuests" name="guest_count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+        </div>
+        <label class="rsvp-consent"><input type="checkbox" id="rsvpConsent" required> I agree that my RSVP details may be used by the couple to plan the wedding.</label>
+        <button class="primary-button" type="submit">SEND MY RSVP ✦</button>
+        <p class="gallery-upload-status" id="rsvpStatus" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="rsvp-contacts-section section" id="rsvp-contacts">
+      <div class="section-heading">
+        <p class="eyebrow">WE ARE HERE TO HELP</p>
+        <h2>RSVP Contacts</h2>
+        <p class="programme-intro">Have a question about your invitation or attendance? Contact our RSVP coordinators directly.</p>
+      </div>
+      <div class="rsvp-contacts-grid">
+        <article class="rsvp-contact-card">
+          <div class="rsvp-contact-icon" aria-hidden="true">✦</div>
+          <p class="rsvp-contact-role">RSVP COORDINATOR</p>
+          <h3>Mr Samson Beza</h3>
+          <p class="rsvp-contact-number">0994 473 623</p>
+          <div class="rsvp-contact-actions">
+            <a class="rsvp-whatsapp-button" href="https://wa.me/265994473623" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Mr Samson Beza"> <span aria-hidden="true">◉</span> WHATSAPP</a>
+            <a class="rsvp-call-button" href="tel:+265994473623" aria-label="Call Mr Samson Beza"> <span aria-hidden="true">☎</span> CALL NOW</a>
+          </div>
+        </article>
+        <article class="rsvp-contact-card">
+          <div class="rsvp-contact-icon" aria-hidden="true">✦</div>
+          <p class="rsvp-contact-role">RSVP COORDINATOR</p>
+          <h3>Mr Rex Chalumbwa</h3>
+          <p class="rsvp-contact-number">0995 553 952</p>
+          <div class="rsvp-contact-actions">
+            <a class="rsvp-whatsapp-button" href="https://wa.me/265995553952" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Mr Rex Chalumbwa"> <span aria-hidden="true">◉</span> WHATSAPP</a>
+            <a class="rsvp-call-button" href="tel:+265995553952" aria-label="Call Mr Rex Chalumbwa"> <span aria-hidden="true">☎</span> CALL NOW</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <section class="memories-section section" id="guestbook">
       <div class="section-heading">
         <p class="eyebrow">LEAVE A LITTLE LOVE</p>
@@ -163,7 +224,7 @@
           <label for="guestMessage">Your wishes</label>
           <textarea id="guestMessage" name="guestMessage" rows="4" maxlength="500" placeholder="Write a heartfelt message..." required></textarea>
           <button class="primary-button" type="submit">SEND YOUR WISHES ✦</button>
-          <p class="gallery-upload-status" id="guestbookStatus" role="status" aria-live="polite">Connect to the shared wedding guestbook to send and view wishes from all guests.</p>
+          <p class="gallery-upload-status" id="guestbookStatus" role="status" aria-live="polite"></p>
         </form>
         <div class="guestbook-wall">
           <div class="wall-heading"><span>✧</span> WISHES FOR THE COUPLE <span>✧</span></div>
@@ -203,9 +264,38 @@
   </main>
 
   <footer>
+    <a class="admin-entry" href="admin.html">PRIVATE RSVP DASHBOARD</a>
     <div class="footer-monogram">L <span>&amp;</span> F</div>
     <p>MADE WITH LOVE · 28 DECEMBER 2026</p>
   </footer>
+  <script>
+    (() => {
+      const toggle = document.getElementById('navMenuToggle');
+      const links = document.getElementById('mainNavLinks');
+      if (!toggle || !links) return;
+      toggle.addEventListener('click', () => {
+        const isOpen = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(!isOpen));
+        toggle.setAttribute('aria-label', isOpen ? 'Open navigation menu' : 'Close navigation menu');
+        links.classList.toggle('is-open', !isOpen);
+      });
+      const closeMenu = () => {
+        links.classList.remove('is-open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', 'Open navigation menu');
+      };
+      links.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
+      document.addEventListener('click', event => {
+        if (!links.contains(event.target) && !toggle.contains(event.target)) closeMenu();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          closeMenu();
+          toggle.focus();
+        }
+      });
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="script.js"></script>

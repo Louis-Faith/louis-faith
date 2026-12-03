@@ -38,3 +38,9 @@ Upload the contents of this folder to a new GitHub repository or your hosting pr
 
 ### Faster guest photo uploads
 Guest JPG and WebP photos larger than 700 KB are optimized in the browser (maximum 2000 px, WebP quality 82%) before upload when supported. Two photos upload at a time. PNG and GIF files are uploaded unchanged to preserve transparency and animation.
+
+
+### Private guest photo manager
+The private `admin.html` dashboard now includes a Guest Photo Manager. The organiser can view, download, and permanently delete guest uploads. The main navigation includes a PHOTO ADMIN shortcut to the same sign-in-protected dashboard.
+
+After deploying this update, run `PHOTO-ADMIN-DELETE-POLICY.sql` once in Supabase Dashboard > SQL Editor. It grants delete permission only to the organiser email configured by this project (`khomdeza@gmail.com`). Do not add a public delete policy or put a Supabase service-role key in the website.

@@ -23,6 +23,17 @@ with check (bucket_id = 'wedding-gallery' and (storage.foldername(name))[1] = 'u
 
 -- No public UPDATE or DELETE policy is created.
 
+-- Only the authorised organiser may permanently delete guest gallery photos.
+drop policy if exists "Organiser can delete wedding gallery photos" on storage.objects;
+create policy "Organiser can delete wedding gallery photos"
+on storage.objects for delete
+to authenticated
+using (
+  bucket_id = 'wedding-gallery'
+  and (storage.foldername(name))[1] = 'uploads'
+  and (auth.jwt() ->> 'email') = 'khomdeza@gmail.com'
+);
+
 
 -- Shared wedding guestbook: all visitors can read and submit wishes.
 -- Public UPDATE and DELETE permissions are intentionally not granted.
@@ -52,3 +63,58 @@ with check (
 
 grant select, insert on public.guest_wishes to anon, authenticated;
 grant usage, select on sequence public.guest_wishes_id_seq to anon, authenticated;
+
+
+-- RSVP management. Public visitors may submit, but only the named organiser can read/manage records.
+create table if not exists public.wedding_rsvps (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(trim(name)) between 1 and 100),
+  email text not null check (char_length(trim(email)) between 3 and 254),
+  phone text,
+  attendance text not null check (attendance in ('yes','no')),
+  event_choice text check (event_choice in ('both','ceremony','reception') or event_choice is null),
+  guest_count integer not null default 0 check (guest_count between 0 and 6),
+  created_at timestamptz not null default now(),
+  constraint rsvp_response_consistent check ((attendance='no' and guest_count=0 and event_choice is null) or (attendance='yes' and guest_count between 1 and 6 and event_choice is not null))
+);
+alter table public.wedding_rsvps enable row level security;
+drop policy if exists "Guests can submit wedding RSVPs" on public.wedding_rsvps;
+create policy "Guests can submit wedding RSVPs" on public.wedding_rsvps for insert to anon, authenticated with check (true);
+drop policy if exists "Organiser can read wedding RSVPs" on public.wedding_rsvps;
+create policy "Organiser can read wedding RSVPs" on public.wedding_rsvps for select to authenticated using ((auth.jwt() ->> 'email') = 'khomdeza@gmail.com');
+drop policy if exists "Organiser can update wedding RSVPs" on public.wedding_rsvps;
+create policy "Organiser can update wedding RSVPs" on public.wedding_rsvps for update to authenticated using ((auth.jwt() ->> 'email') = 'khomdeza@gmail.com') with check ((auth.jwt() ->> 'email') = 'khomdeza@gmail.com');
+grant insert on public.wedding_rsvps to anon, authenticated;
+grant select, update on public.wedding_rsvps to authenticated;
+
+
+-- Secure public RSVP submission.
+-- Returns only the newly created RSVP ID; guests cannot read other guests' details.
+create or replace function public.submit_wedding_rsvp(
+  p_name text,
+  p_email text,
+  p_phone text,
+  p_attendance text,
+  p_event_choice text,
+  p_guest_count integer
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_rsvp_id uuid;
+begin
+  insert into public.wedding_rsvps
+    (name, email, phone, attendance, event_choice, guest_count)
+  values
+    (trim(p_name), trim(p_email), nullif(trim(coalesce(p_phone, '')), ''),
+     p_attendance, p_event_choice, p_guest_count)
+  returning id into new_rsvp_id;
+  return new_rsvp_id;
+end;
+$$;
+
+revoke all on function public.submit_wedding_rsvp(text,text,text,text,text,integer) from public;
+grant execute on function public.submit_wedding_rsvp(text,text,text,text,text,integer) to anon, authenticated;

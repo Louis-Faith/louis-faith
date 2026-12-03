@@ -1,7 +1,6 @@
 /*
- * Wedding gallery configuration.
- * Paste your Supabase Project URL and publishable (anon) key below.
- * This file is public: NEVER put a service_role/secret key here.
+ * Public Supabase configuration for Louis & Faith.
+ * Publishable key is intended for browser use; never place a service-role key here.
  */
 window.WEDDING_SUPABASE_CONFIG = {
   url: "https://vncwydgkcdkimjdkvsqy.supabase.co",
